@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Service Hub 🛠️
 > **“Every Essential Service, All in One Place.”**
 
@@ -198,3 +199,6 @@ For fast review, the login page (`/login`) includes **1-Click Instant Demo Login
 - **Push Notifications**: Current notification architecture triggers in-app alerts and notifications table entries; future iterations can connect Firebase Cloud Messaging (FCM) or AWS SNS for SMS.
 - **Live Video Consultations**: For Healthcare providers, WebRTC peer-to-peer video calls can be enabled directly inside the app.
 - **Provider Multi-Staff Scheduling**: Assign specific field technicians to individual booking jobs.
+=======
+# Service-Hub
+>>>>>>> 83f86776c1fc89dd1ccb9740b6c8cd6c6e9a2056
