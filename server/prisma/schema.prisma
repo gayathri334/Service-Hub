@@ -1,0 +1,244 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  phone        String?
+  passwordHash String
+  role         String        @default("CUSTOMER") // CUSTOMER, PROVIDER, ADMIN
+  avatar       String?
+  isSuspended  Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  providerProfile   ProviderProfile?
+  customerBookings  Booking[]          @relation("CustomerBookings")
+  reviewsWritten    Review[]           @relation("CustomerReviews")
+  sentMessages      Message[]          @relation("SentMessages")
+  receivedMessages  Message[]          @relation("ReceivedMessages")
+  notifications     Notification[]
+  favorites         Favorite[]
+  quotationRequests QuotationRequest[] @relation("CustomerQuotations")
+}
+
+model Category {
+  id            String        @id @default(uuid())
+  name          String        @unique
+  slug          String        @unique
+  icon          String        // Icon name from Lucide
+  description   String?
+  imageUrl      String?
+  displayOrder  Int           @default(0)
+  isActive      Boolean       @default(true)
+  subcategories Subcategory[]
+  createdAt     DateTime      @default(now())
+}
+
+model Subcategory {
+  id           String        @id @default(uuid())
+  categoryId   String
+  name         String
+  slug         String        @unique
+  description  String?
+  icon         String?
+  displayOrder Int           @default(0)
+  isActive     Boolean       @default(true)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  services     ServiceItem[]
+}
+
+model ProviderProfile {
+  id                 String             @id @default(uuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName       String
+  bio                String?
+  experienceYears    Int                @default(1)
+  qualifications     String?
+  idProofUrl         String?
+  licenseUrl         String?
+  verificationStatus String             @default("PENDING") // PENDING, APPROVED, REJECTED, MORE_DOCS_NEEDED
+  rejectionReason    String?
+  isVerified         Boolean            @default(false)
+  isFeatured         Boolean            @default(false)
+  featuredUntil      DateTime?
+  subscriptionTier   String             @default("FREE") // FREE, PRO, PREMIUM
+  subscriptionExpiry DateTime?
+
+  // Location details
+  city               String             @default("Chennai")
+  area               String             @default("T. Nagar")
+  pincode            String             @default("600017")
+  address            String?
+  latitude           Float              @default(13.0418)
+  longitude          Float              @default(80.2341)
+  serviceRadiusKm    Float              @default(20.0)
+
+  // Working Hours & Availability
+  workingHours       String             @default("Mon-Sat: 9:00 AM - 7:00 PM")
+  isAvailableToday   Boolean            @default(true)
+
+  // Rating aggregations
+  ratingAvg          Float              @default(5.0)
+  ratingCount        Int                @default(0)
+
+  // Social / Direct Contact
+  whatsappNumber     String?
+  callNumber         String?
+
+  // Media
+  galleryJson        String             @default("[]") // JSON string of image URLs
+
+  services           ServiceItem[]
+  bookings           Booking[]          @relation("ProviderBookings")
+  reviewsReceived    Review[]           @relation("ProviderReviews")
+  quotationRequests  QuotationRequest[] @relation("ProviderQuotations")
+  favoritedBy        Favorite[]
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model ServiceItem {
+  id                 String             @id @default(uuid())
+  providerId         String
+  subcategoryId      String
+  name               String
+  description        String?
+  price              Float              @default(0.0)
+  priceType          String             @default("FIXED") // FIXED, HOURLY, QUOTE_ONLY
+  durationMinutes    Int                @default(60)
+  isActive           Boolean            @default(true)
+
+  provider           ProviderProfile    @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  subcategory        Subcategory        @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  bookings           Booking[]
+  quotationRequests  QuotationRequest[]
+}
+
+model Booking {
+  id             String         @id @default(uuid())
+  bookingNumber  String         @unique // e.g. SH-2026-1001
+  customerId     String
+  providerId     String
+  serviceItemId  String
+  status         String         @default("PENDING") // PENDING, ACCEPTED, IN_PROGRESS, COMPLETED, CANCELLED
+  scheduledDate  DateTime
+  timeSlot       String         // e.g. "10:00 AM - 12:00 PM"
+  customerName   String
+  customerPhone  String
+  serviceAddress String
+  city           String
+  pincode        String
+  notes          String?
+
+  basePrice      Float          @default(0.0)
+  convenienceFee Float          @default(49.0) // Platform convenience fee
+  commissionRate Float          @default(0.10) // 10% platform commission from provider
+  totalAmount    Float          @default(0.0)
+
+  customer       User           @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  provider       ProviderProfile@relation("ProviderBookings", fields: [providerId], references: [id], onDelete: Cascade)
+  serviceItem    ServiceItem    @relation(fields: [serviceItemId], references: [id], onDelete: Cascade)
+  payment        Payment?
+  review         Review?
+
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model QuotationRequest {
+  id            String          @id @default(uuid())
+  customerId    String
+  providerId    String
+  serviceItemId String
+  description   String
+  preferredDate DateTime?
+  budgetMin     Float?
+  budgetMax     Float?
+  offeredPrice  Float?
+  status        String          @default("PENDING") // PENDING, OFFERED, ACCEPTED, DECLINED
+  notes         String?
+
+  customer      User            @relation("CustomerQuotations", fields: [customerId], references: [id], onDelete: Cascade)
+  provider      ProviderProfile @relation("ProviderQuotations", fields: [providerId], references: [id], onDelete: Cascade)
+  serviceItem   ServiceItem     @relation(fields: [serviceItemId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model Payment {
+  id             String         @id @default(uuid())
+  bookingId      String         @unique
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  amount         Float
+  currency       String         @default("INR")
+  paymentMethod  String         @default("RAZORPAY") // RAZORPAY, STRIPE, CASH_ON_DELIVERY
+  status         String         @default("PENDING") // PENDING, PAID, FAILED, REFUNDED
+  transactionId  String?
+  paidAt         DateTime?
+  receiptUrl     String?
+
+  createdAt      DateTime       @default(now())
+}
+
+model Review {
+  id             String          @id @default(uuid())
+  bookingId      String          @unique
+  booking        Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       User            @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+  providerId     String
+  provider       ProviderProfile @relation("ProviderReviews", fields: [providerId], references: [id], onDelete: Cascade)
+  rating         Int             // 1 to 5
+  comment        String
+  providerReply  String?
+  repliedAt      DateTime?
+  isModerated    Boolean         @default(true) // visible unless flagged
+
+  createdAt      DateTime        @default(now())
+}
+
+model Message {
+  id          String    @id @default(uuid())
+  senderId    String
+  receiverId  String
+  content     String
+  isRead      Boolean   @default(false)
+  bookingRef  String?   // optional reference to a booking number
+  sender      User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User      @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
+
+model Favorite {
+  id         String          @id @default(uuid())
+  userId     String
+  providerId String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+
+  @@unique([userId, providerId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // BOOKING, PAYMENT, SYSTEM, CHAT
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
